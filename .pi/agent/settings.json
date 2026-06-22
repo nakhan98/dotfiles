@@ -8,6 +8,7 @@
     "npm:@gotgenes/pi-permission-system"
   ],
   "enabledModels": [
+    "google/gemma-4-26b-a4b-it",
     "qwen/qwen3.6-flash",
     "qwen/qwen3.6-plus",
     "deepseek/deepseek-v4-pro",
