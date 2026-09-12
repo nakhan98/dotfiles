@@ -45,30 +45,8 @@
             }
           }
         },
-        "deepseek/deepseek-v4-flash": {
-          "name": "DeepSeek V4 Flash",
-          "compat": {
-            "openRouterRouting": {
-              "data_collection": "deny",
-              "zdr": true,
-              "allow_fallbacks": true,
-              "require_parameters": false
-            }
-          }
-        },
-        "deepseek/deepseek-v4-pro": {
-          "name": "DeepSeek V4 Pro",
-          "compat": {
-            "openRouterRouting": {
-              "data_collection": "deny",
-              "zdr": true,
-              "allow_fallbacks": true,
-              "require_parameters": false
-            }
-          }
-        },
-        "deepseek/deepseek-v4-flash-vision-exp": {
-          "name": "DeepSeek V4 Flash Vision Exp",
+        "deepseek/deepseek-v4.1-flash": {
+          "name": "DeepSeek V4.1 Flash",
           "compat": {
             "openRouterRouting": {
               "data_collection": "deny",

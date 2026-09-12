@@ -1,6 +1,6 @@
 {
   "defaultProvider": "openrouter",
-  "defaultModel": "deepseek/deepseek-v4-flash",
+  "defaultModel": "deepseek/deepseek-v4.1-flash",
   "theme": "dark",
   "defaultThinkingLevel": "high",
   "packages": [
@@ -8,9 +8,7 @@
     "npm:pi-btw"
   ],
   "enabledModels": [
-    "deepseek/deepseek-v4-pro",
-    "deepseek/deepseek-v4-flash",
-    "deepseek/deepseek-v4-flash-vision-exp",
+    "deepseek/deepseek-v4.1-flash",
     "xiaomi/mimo-v2.5",
     "ollama/qwen3.5:4b",
     "ollama/huihui_ai/qwen3.5-abliterated:4B"
