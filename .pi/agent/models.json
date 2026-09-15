@@ -36,16 +36,6 @@
       "modelOverrides": {
         "xiaomi/mimo-v2.5": {
           "name": "MiMo V2.5",
-          "reasoning": true,
-          "input": ["text", "image"],
-          "contextWindow": 1000000,
-          "maxTokens": 131072,
-          "cost": {
-            "input": 0.14,
-            "output": 0.28,
-            "cacheRead": 0,
-            "cacheWrite": 0
-          },
           "compat": {
             "openRouterRouting": {
               "data_collection": "deny",
@@ -55,18 +45,8 @@
             }
           }
         },
-        "qwen/qwen3.5-flash-02-23": {
-          "name": "Qwen 3.5 Flash",
-          "reasoning": true,
-          "input": ["text", "image"],
-          "contextWindow": 1000000,
-          "maxTokens": 65536,
-          "cost": {
-            "input": 0.065,
-            "output": 0.26,
-            "cacheRead": 0,
-            "cacheWrite": 0
-          },
+        "deepseek/deepseek-v4.1-flash": {
+          "name": "DeepSeek V4.1 Flash",
           "compat": {
             "openRouterRouting": {
               "data_collection": "deny",
@@ -76,102 +56,8 @@
             }
           }
         },
-        "google/gemma-4-26b-a4b-it": {
-          "name": "Gemma 4 26B A4B",
-          "reasoning": true,
-          "input": ["text", "image"],
-          "contextWindow": 262144,
-          "maxTokens": 32768,
-          "cost": {
-            "input": 0.06,
-            "output": 0.33,
-            "cacheRead": 0,
-            "cacheWrite": 0
-          },
-          "compat": {
-            "openRouterRouting": {
-              "data_collection": "deny",
-              "zdr": true,
-              "allow_fallbacks": true,
-              "require_parameters": false
-            }
-          }
-        },
-        "qwen/qwen3.6-flash": {
-          "name": "Qwen 3.6 Flash",
-          "reasoning": true,
-          "input": ["text", "image"],
-          "contextWindow": 1000000,
-          "maxTokens": 65536,
-          "cost": {
-            "input": 0.1875,
-            "output": 1.125,
-            "cacheRead": 0,
-            "cacheWrite": 0
-          },
-          "compat": {
-            "openRouterRouting": {
-              "data_collection": "deny",
-              "zdr": true,
-              "allow_fallbacks": true,
-              "require_parameters": false
-            }
-          }
-        },
-        "qwen/qwen3.6-plus": {
-          "name": "Qwen 3.6 Plus",
-          "reasoning": true,
-          "input": ["text", "image"],
-          "contextWindow": 1000000,
-          "maxTokens": 65536,
-          "cost": {
-            "input": 0.325,
-            "output": 1.95,
-            "cacheRead": 0,
-            "cacheWrite": 0
-          },
-          "compat": {
-            "openRouterRouting": {
-              "data_collection": "deny",
-              "zdr": false,
-              "allow_fallbacks": true,
-              "require_parameters": false
-            }
-          }
-        },
-        "deepseek/deepseek-v4-flash": {
-          "name": "DeepSeek V4 Flash",
-          "reasoning": true,
-          "input": ["text"],
-          "contextWindow": 1048576,
-          "maxTokens": 384000,
-          "cost": {
-            "input": 0.09,
-            "output": 0.18,
-            "cacheRead": 0,
-            "cacheWrite": 0
-          },
-          "compat": {
-            "openRouterRouting": {
-              "data_collection": "deny",
-              "zdr": true,
-              "allow_fallbacks": true,
-              "require_parameters": false
-            }
-          }
-        },
-        "deepseek/deepseek-v4-pro": {
-          "name": "DeepSeek V4 Pro",
-          "reasoning": true,
-          "input": ["text"],
-          "contextWindow": 1048576,
-          "maxTokens": 384000,
-          "cost": {
-            "input": 0.435,
-            "output": 0.87,
-            "cacheRead": 0,
-            "cacheWrite": 0
-          },
+        "qwen/qwen3.8-max-0902": {
+          "name": "Qwen 3.8 Max (0902)",
           "compat": {
             "openRouterRouting": {
               "data_collection": "deny",
