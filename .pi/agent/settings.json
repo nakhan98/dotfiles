@@ -4,8 +4,8 @@
   "theme": "dark",
   "defaultThinkingLevel": "high",
   "packages": [
-    "npm:@gotgenes/pi-permission-system",
-    "npm:pi-btw"
+    "npm:@gotgenes/pi-permission-system@42.0.0",
+    "npm:pi-btw@0.8.1"
   ],
   "enabledModels": [
     "deepseek/deepseek-v4.1-flash",
