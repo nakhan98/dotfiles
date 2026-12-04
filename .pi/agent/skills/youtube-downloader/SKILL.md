@@ -1,11 +1,20 @@
 ---
 name: youtube-downloader
-description: Downloads YouTube videos with subtitles in the best available language using yt-dlp and cookies for authentication. Handles native, auto-generated, and translated subtitles (any language; English preferred). Saves to ~/tmp/Downloads/youtube/Video Clips. Use when asked to download a YouTube video.
+description: Downloads YouTube videos with subtitles, or extracts audio-only tracks at the highest quality available, using yt-dlp and cookies for authentication. Handles native, auto-generated, and translated subtitles (any language; English preferred), and selects the optimal audio stream (Opus vs AAC) per track. Saves to ~/tmp/Downloads/youtube/Video Clips. Use when asked to download a YouTube video, fetch the audio or song from a video, or rip a music track.
 ---
 
 # YouTube Video Downloader
 
-Downloads a YouTube video with subtitles using yt-dlp with cookies for authentication.
+Downloads YouTube video + subtitles, or audio-only tracks, using yt-dlp with cookies for authentication.
+
+## Choose the task
+
+| Request | Go to |
+|---|---|
+| "download this video", subtitles wanted | [Video + subtitle workflow](#video--subtitle-workflow) |
+| "download the audio", "rip this song", "grab the track" | [Audio-only workflow](#audio-only-workflow) |
+
+Both share [Setup](#setup) and write to the same [output directory](#output-directory).
 
 ## Setup
 
@@ -34,10 +43,10 @@ Provide a YouTube URL and a preferred subtitle language (default English). The s
 
 All downloads go to: `~/tmp/Downloads/youtube/Video Clips`
 
-## Instructions
+## Video + subtitle workflow
 
-### Step 1 — Create Task List
-Use the TodoWrite tool to create and track subtasks for steps 2–5, marking each `in_progress` when starting and `completed` when done.
+### Step 1 — Track progress
+Keep an internal todo covering steps 2–5 and update it as you go. Do **not** create a todo file unless the user asks for one.
 
 ### Step 2 — Check Available Subtitles
 ```bash
@@ -95,6 +104,151 @@ Also share the command with the user so they can run it manually in another shel
 - Report final filenames to the user
 - Report any issues encountered
 
+## Audio-only workflow
+
+Use when only the audio is wanted — no video, no subtitles. This is the path for
+"rip this song"/"download the audio" requests.
+
+### Step A1 — Probe the formats
+
+```bash
+uv run --with "yt-dlp>=2026.08.19" --with "curl_cffi>=0.10,<0.16" yt-dlp \
+  --cookies ~/tmp/Downloads/youtube/cookies.txt \
+  --impersonate "Chrome-124" -F "[URL]"
+```
+
+Pick the stream in this order:
+
+| Format | What it is | When to use |
+|---|---|---|
+| `141`, `258`, `327`, `774` | 256k AAC / premium tiers | If present — beats everything below |
+| `251` | Opus ~132–160k, 48 kHz | **Default.** Correct for most tracks |
+| `140` | AAC ~129k, 44.1 kHz | Only when verification (Step A5) says the master is capped |
+
+### Step A2 — Download + losslessly remux
+
+```bash
+uv run --with "yt-dlp>=2026.08.19" --with "curl_cffi>=0.10,<0.16" yt-dlp \
+  --cookies ~/tmp/Downloads/youtube/cookies.txt \
+  -f 251 --no-playlist --impersonate "Chrome-124" \
+  --remux-video opus --embed-metadata \
+  -o "~/tmp/Downloads/youtube/Video Clips/%(title)s.%(ext)s" \
+  "[YOUTUBE_URL]"
+```
+
+### Don't-do list (each of these cost real debugging time)
+
+| Don't | Why |
+|---|---|
+| `--extract-audio` / `--audio-format m4a` | **Transcodes.** Destroys quality. `--remux-video opus` is a stream copy — bit-for-bit identical |
+| `--embed-thumbnail` with Opus/WebM | Unsupported container; aborts postprocessing *after* the download has already completed |
+| plain `ffmpeg -c:a copy` remux | Silently drops Matroska tags into Ogg comments. Use yt-dlp's `--remux-video opus --embed-metadata` |
+| omitting `--no-playlist` | `list=RD…` / `&ra=m` radio URLs may pull the whole mix |
+
+### Step A3 — Rename to ASCII
+
+YouTube titles routinely contain Bengali/Devanagari script, emoji, and fullwidth
+`｜` pipes. These break SCP/SMB/Windows shares and are painful to type. Rename to
+something short and pure ASCII. Remix/cover series reuse the song title, so put the
+distinguishing part in parentheses:
+
+```
+Song Title (Slowed + Reverb).opus
+Song Title (Techno Mix).opus
+```
+
+Renaming changes neither audio nor tags. The embedded `title` tag keeps the full
+original string, so players still display that unless you also trim it with
+`mutagen`.
+
+### Step A4 — Verify
+
+```bash
+ffprobe -v error -show_entries stream=codec_name,sample_rate,channels:format=format_name,duration,bit_rate \
+  -of default=noprint_wrappers=1 "FILE"
+```
+
+Confirm codec / sample rate / duration and that tags survived:
+
+```bash
+uv run --with mutagen python3 -c "from mutagen.oggopus import OggOpus; print(dict(OggOpus('FILE').tags))"
+```
+
+### Step A5 — Optional: verifying that 251 is actually optimal
+
+**Usually not worth it — the audible difference is negligible.** Opus was correct
+on 4 of 5 tracks tested, and it is what Step A2 grabs by default. Run this only when
+the master may be band-limited near 16 kHz and you care about the top octave.
+
+```bash
+uv run --with numpy --with scipy python3 scripts/best_audio.py "[URL]"
+```
+
+`best_audio.py` probes, downloads *both* streams, decodes them at their native
+rates, runs `scripts/pick_audio.py`, and prints the verdict plus the exact command
+to fetch the winner.
+
+**The decision requires two independent signals to AGREE** (fixed 2026-12):
+
+| Finding | Meaning | Prefer |
+|---|---|---|
+| Same −30 dB cutoff **and** a real cliff | The cap is in the **master**; Opus's HF is synthetic noise-fill | `140` (AAC — cleaner) |
+| Different cutoffs **and** no cliff | The AAC encoder's own ~15.8 kHz lowpass is the limit | `251` (Opus) |
+| The two disagree | No verdict — prints `AMBIGUOUS`; run the control test below | — |
+
+- **cutoff delta** — do both streams cross −30 dB in the same place? (control
+  measured 0.00 kHz; tolerance 0.25 kHz)
+- **cliff** — does Opus stop where AAC stops? Measured as the drop from
+  15–15.6 kHz to 16.2–17 kHz (control measured +37.7 dB; must exceed 15 dB)
+
+The cliff is the **direct** test; the cutoff delta is a noisier proxy that partly
+tracks the music's natural rolloff rather than a cap. These were originally OR'd
+with a 0.5 kHz tolerance, which **misfired**: on a track with verifiably real HF
+out to 20 kHz, a 0.28 kHz delta — 28× the control — tripped the loose tolerance and
+overrode a +3.3 dB (i.e. *absent*) cliff, wrongly picking AAC. Hence: both must
+corroborate, and disagreement is surfaced rather than resolved.
+
+### If it prints AMBIGUOUS — the decisive test
+
+```bash
+uv run --with numpy --with scipy python3 scripts/noisefill_control.py "[URL]"
+```
+
+Settles the question directly instead of by proxy. Downloads 251, then builds a
+control identical except for a **brickwall** lowpass at 13.5 kHz, and re-encodes it
+with libopus at the same bitrate. Anything above the test band in the control is, by
+construction, the encoder's own noise-fill on this exact material at this exact rate.
+
+Implement the brickwall with a long Kaiser FIR. There is no `ffmpeg brickwall`
+filter, and reaching for a resample instead (48k→32k→48k) leaves real signal leaking
+through the transition band — that inflates the measured floor by tens of dB, which
+is enough to mask the answer entirely.
+
+It gates on the cliff, because **the fill floor is not a universal constant** — it
+tracks the coded band energy, so it measures ~15 dB higher in a real encode than in
+a brickwalled control, which by definition has no HF to work with:
+
+| Track | cliff | excess over floor | verdict |
+|---|---|---|---|
+| A (capped master) | +37.7 dB | +29.8 dB | → `140` |
+| B (real HF) | +3.3 dB | +82.4 dB | → `251` |
+
+The *excess* alone does not separate those two — a threshold between +29.8 and
++82.4 would be tuned on two samples. The cliff separates them by 34 dB and needs no
+calibration at all.
+
+### Caveats, learned the hard way
+- The `[2]` "envelope statistics" block is **informational only** — it gives false
+  positives, because Opus noise-fill is signal-shaped and mimics real content.
+- The `[1b]` "noise-fill 53–64 dB below the local signal" figure is a calibration
+  from **one** control and does **not** generalize — on one tested track the
+  real floor sat ~85 dB below. Treat `[1b]` as a sanity check, never a tiebreaker.
+- Comparing 251 against a lower-bitrate Opus stream (`250`) is **inconclusive** — low
+  correlation at low levels is equally expected for real, weakly-coded content.
+- **Same song ≠ same answer.** Two different uploads of the *same song* legitimately
+  needed *different* formats. Never carry a verdict over between uploads — re-run the
+  check per URL.
+
 ## Optional: Translate Subtitles (WIP — quality caveats)
 
 If asked to translate subtitles (e.g. Bengali → English), use `deep_translator` via `uv run`:
@@ -116,6 +270,13 @@ For filename clarity, rename output to match the video stem so players auto-load
 ~/tmp/Downloads/youtube/Video Clips/[Title] (1080p).srt            # renamed to match video stem
 ```
 
+Audio-only output (rename to short ASCII — see Step A3):
+
+```
+~/tmp/Downloads/youtube/Video Clips/Song Title (Techno Mix).opus        # format 251, stream-copied
+~/tmp/Downloads/youtube/Video Clips/Song Title (Slowed + Reverb).m4a    # format 140, when the master is capped
+```
+
 ## Error Handling
 
 | Error | Action |
@@ -126,6 +287,9 @@ For filename clarity, rename output to match the video stem so players auto-load
 | No subtitles in desired language | Report available languages; ask user if they want a different language |
 | Download timeout | Report progress %; provide manual command |
 | Large files (>500 MB) | Inform user of size and estimated download time |
+| `Postprocessing: Supported filetypes for thumbnail embedding are…` | `--embed-thumbnail` doesn't work with Opus/WebM. Drop it, or use `-f 140` (.m4a), which does support it |
+| Tags missing after a manual `ffmpeg` remux | ffmpeg won't map Matroska tags into Ogg. Re-run via yt-dlp with `--remux-video opus --embed-metadata` |
+| Audio download produces a smaller file than a re-encode would | Expected — it's a stream copy. If you wanted a bigger file you'd be transcoding, which is lossy |
 
 ## Notes
 
